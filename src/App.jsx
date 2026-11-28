@@ -1,86 +1,303 @@
-
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
 const times = [
-  '09:00 AM',
-  '11:00 AM',
-  '01:00 PM',
-  '03:00 PM',
-  '05:00 PM',
-  '07:00 PM',
-  '09:00 PM',
-  '11:00 PM'
+  '09:00 AM', '11:00 AM',
+  '01:00 PM', '03:00 PM',
+  '05:00 PM', '07:00 PM',
+  '09:00 PM', '11:00 PM'
 ];
 
+const today = () =>
+  new Date(Date.now() + 23400000)
+    .toISOString().slice(0, 10);
+
+async function api(path, body) {
+  const res = await fetch('/api/' + path, {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    ...(body !== undefined ? {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(body)
+    } : {})
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || 'Request failed');
+  }
+  return data;
+}
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState('home');
+  const [tab, setTab] = useState('home');
+  const [date, setDate] = useState(today);
+  const [results, setResults] = useState([]);
+  const [latest, setLatest] = useState(null);
+  const [admin, setAdmin] = useState(false);
+  const [password, setPassword] = useState('');
+  const [round, setRound] = useState(1);
+  const [number, setNumber] = useState('');
+  const [adminDate, setAdminDate] = useState(today);
+  const [message, setMessage] = useState('');
+  const [online, setOnline] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const selectedDate =
+    tab === 'calendar' ? date : today();
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      try {
+        const [daily, last] = await Promise.all([
+          api('results?date=' + selectedDate),
+          api('latest')
+        ]);
+
+        if (active) {
+          setResults(daily.results || []);
+          setLatest(last.result || null);
+          setOnline(true);
+        }
+      } catch {
+        if (active) setOnline(false);
+      }
+    }
+
+    setResults([]);
+    load();
+    const timer = setInterval(load, 10000);
+
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [selectedDate, tab]);
+
+  useEffect(() => {
+    api('admin/session')
+      .then(data => setAdmin(data.authenticated))
+      .catch(() => setAdmin(false));
+  }, []);
+
+  function navigate(next) {
+    setMessage('');
+    setTab(next);
+  }
+
+  async function login(e) {
+    e.preventDefault();
+    setBusy(true);
+    setMessage('');
+
+    try {
+      await api('admin/login', { password });
+      setAdmin(true);
+      setPassword('');
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true);
+    setMessage('');
+
+    try {
+      await api('admin/result', {
+        result_date: adminDate,
+        round_number: Number(round),
+        result_number: number
+      });
+
+      setMessage('Result saved successfully');
+      setNumber('');
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function logout() {
+    try {
+      await api('admin/logout', {});
+      setAdmin(false);
+      setMessage('');
+    } catch (error) {
+      setMessage(error.message);
+    }
+  }
 
   return (
     <div className="app">
       <header className="header">
-        <div className="flag">
-          <span className="black"></span>
-          <span className="white"></span>
-          <span className="green"></span>
-          <span className="red"></span>
-        </div>
-        <h1>JORDAN 2D</h1>
-        <p>2D RESULT APPLICATION</p>
+        <h1 onClick={() => navigate('home')}>
+          🇯🇴 JORDAN 2D
+        </h1>
+
+        <span className="status">
+          {online ? 'ONLINE' : 'OFFLINE'} ●
+        </span>
       </header>
 
-      <nav className="navigation">
-        <button onClick={() => setActiveTab('home')}>Home</button>
-        <button onClick={() => setActiveTab('calendar')}>Calendar</button>
-        <button onClick={() => setActiveTab('admin')}>Admin</button>
-      </nav>
-
-      <main className="content">
-        {activeTab === 'home' && (
+      <main>
+        {tab === 'home' && (
           <>
-            <h2>2D RESULTS</h2>
-            <p className="subtitle">
+            <section className="hero">
+              <div className="watermark">✶</div>
+              <div className="big-number">
+                {latest?.result_number ?? '--'}
+              </div>
+
+              <p className="updated">
+                {latest
+                  ? `✓ Result ${latest.result_date} | ${latest.result_time}`
+                  : 'Waiting for result'}
+              </p>
+            </section>
+
+            <section className="market">
+              <div>
+                <span>SET</span>
+                <strong>--</strong>
+              </div>
+              <div>
+                <span>VALUE</span>
+                <strong>--</strong>
+              </div>
+            </section>
+
+            <p className="timezone">
               Myanmar Time (UTC+6:30)
             </p>
-
-            <div className="result-card">
-              <p>Latest 2D Result</p>
-              <strong>--</strong>
-              <span>Waiting for result</span>
-            </div>
-
-            <h3>DAILY SCHEDULE</h3>
-
-            <div className="time-grid">
-              {times.map((time, index) => (
-                <div className="time-card" key={time}>
-                  <span>ROUND {index + 1}</span>
-                  <strong>{time}</strong>
-                  <b>--</b>
-                </div>
-              ))}
-            </div>
           </>
         )}
 
-        {activeTab === 'calendar' && (
+        {tab === 'calendar' && (
           <section className="panel">
-            <h2>2D CALENDAR</h2>
-            <p>နေ့စဉ် 2D ရလဒ်မှတ်တမ်း</p>
-            <p>မှတ်တမ်းများ မရှိသေးပါ။</p>
+            <h2>2D HISTORY</h2>
+            <input
+              type="date"
+              value={date}
+              max={today()}
+              onChange={e => setDate(e.target.value)}
+            />
           </section>
         )}
 
-        {activeTab === 'admin' && (
-          <section className="panel">
-            <h2>ADMIN PANEL</h2>
-            <p>Admin စနစ်ကို နောက်အဆင့်မှာ တည်ဆောက်မယ်။</p>
+        {(tab === 'home' || tab === 'calendar') && (
+          <section className="time-grid">
+            {times.map((time, i) => {
+              const result = results.find(
+                r => Number(r.round_number) === i + 1
+              );
+
+              return (
+                <div className="time-card" key={time}>
+                  <span>◷ {time}</span>
+                  <strong className={
+                    result ? '' : 'pending'
+                  }>
+                    {result?.result_number ?? '--'}
+                  </strong>
+                </div>
+              );
+            })}
           </section>
         )}
+
+        {tab === 'admin' && (
+          <section className="panel">
+            <h2>ADMIN PANEL</h2>
+
+            {!admin ? (
+              <form onSubmit={login}>
+                <label>Admin Password</label>
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  required
+                />
+                <button disabled={busy}>
+                  LOGIN
+                </button>
+              </form>
+            ) : (
+              <>
+                <form onSubmit={save}>
+                  <label>Result Date</label>
+                  <input
+                    type="date"
+                    value={adminDate}
+                    onChange={e => setAdminDate(e.target.value)}
+                    required
+                  />
+
+                  <label>Round</label>
+                  <select
+                    value={round}
+                    onChange={e => setRound(e.target.value)}
+                  >
+                    {times.map((time, i) => (
+                      <option key={time} value={i + 1}>
+                        {time}
+                      </option>
+                    ))}
+                  </select>
+
+                  <label>2D Result</label>
+                  <input
+                    inputMode="numeric"
+                    pattern="[0-9]{2}"
+                    maxLength={2}
+                    placeholder="00 – 99"
+                    value={number}
+                    onChange={e => setNumber(
+                      e.target.value.replace(/\D/g, '').slice(0, 2)
+                    )}
+                    required
+                  />
+
+                  <button disabled={busy}>
+                    SAVE RESULT
+                  </button>
+                </form>
+
+                <p>Auto API: Not configured</p>
+                <button onClick={logout}>LOGOUT</button>
+              </>
+            )}
+
+            <p role="status">{message}</p>
+          </section>
+        )}
+
+        <nav className="navigation">
+          <button onClick={() => navigate('home')}>
+            HOME
+          </button>
+          <button onClick={() => navigate('calendar')}>
+            2D HISTORY
+          </button>
+          <button onClick={() => navigate('admin')}>
+            ADMIN
+          </button>
+        </nav>
       </main>
 
       <footer>
-        <p>🇯🇴 JORDAN 2D</p>
-        <small>Powered by Jordan 2D</small>
+        🇯🇴 JORDAN 2D
+        <div className="flag-stripe" />
       </footer>
     </div>
   );
