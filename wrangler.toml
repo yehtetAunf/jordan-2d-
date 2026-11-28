@@ -12,3 +12,6 @@ run_worker_first = ["/api/*"]
 binding = "DB"
 database_name = "jordan-2d-db"
 database_id = "83d31a96-6c91-4e86-abed-20242761cfcb"
+
+[triggers]
+crons = ["* * * * *"]

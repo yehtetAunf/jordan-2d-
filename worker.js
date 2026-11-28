@@ -64,6 +64,9 @@ function validDate(date) {
 }
 
 export default {
+  async scheduled(event, env) {
+    await env.DB.prepare("UPDATE simulation_results SET status='published' WHERE status='scheduled' AND publish_at<=?").bind(new Date(event.scheduledTime).toISOString()).run();
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -174,89 +177,42 @@ export default {
         });
       }
 
-      // MANUAL RESULT
-      if (path === "/api/admin/result" &&
-          method === "POST") {
-
-        if (!await isAdmin(request, env)) {
-          return json({ error: "Unauthorized" }, 401);
-        }
-
-        const body = await request.json();
-        const date = body.result_date;
-        const round = Number(body.round_number);
-        const number = body.result_number;
-
-        if (!validDate(date) ||
-            !Number.isInteger(round) ||
-            round < 1 || round > 8 ||
-            typeof number !== "string" ||
-            !/^\d{2}$/.test(number)) {
-
-          return json({
-            error: "Invalid result data"
-          }, 400);
-        }
-
-        await env.DB.prepare(
-          `INSERT INTO results
-           (result_date, round_number,
-            result_time, result_number)
-           VALUES (?, ?, ?, ?)
-           ON CONFLICT(result_date, round_number)
-           DO UPDATE SET
-           result_number = excluded.result_number,
-           result_time = excluded.result_time`
-        ).bind(
-          date, round, TIMES[round - 1], number
-        ).run();
-
-        return json({
-          success: true,
-          message: "Result saved"
-        });
+      // Clearly labeled simulation data, separate from legacy results.
+      if (path === "/api/admin/schedules" && method === "GET") {
+        if (!await isAdmin(request, env)) return json({error:"Unauthorized"},401);
+        const date = url.searchParams.get("date") || today();
+        if (!validDate(date)) return json({error:"Invalid date"},400);
+        const data = await env.DB.prepare("SELECT * FROM simulation_results WHERE result_date=? ORDER BY round_number").bind(date).all();
+        return json({results:data.results});
       }
-
-      // DAILY RESULTS AND HISTORY
-      if (path === "/api/results" &&
-          method === "GET") {
-
-        const date =
-          url.searchParams.get("date") || today();
-
-        if (!validDate(date)) {
-          return json({ error: "Invalid date" }, 400);
+      if (path === "/api/admin/result" && method === "POST") {
+        if (!await isAdmin(request, env)) return json({error:"Unauthorized"},401);
+        const b = await request.json();
+        const date=b.result_date, round=Number(b.round_number);
+        if (!validDate(date)||!Number.isInteger(round)||round<1||round>8) return json({error:"Invalid date or round"},400);
+        if (b.action === "undo") {
+          await env.DB.prepare("UPDATE simulation_results SET status='draft' WHERE result_date=? AND round_number=?").bind(date,round).run();
+          return json({success:true});
         }
-
-        const data = await env.DB.prepare(
-          `SELECT result_date, round_number,
-                  result_time, result_number
-           FROM results
-           WHERE result_date = ?
-           ORDER BY round_number ASC`
-        ).bind(date).all();
-
-        return json({
-          date,
-          results: data.results
-        });
+        const s=String(b.set_value??'').trim(), v=String(b.market_value??'').trim();
+        if (!/^\d{1,15}\.\d{2}$/.test(s)||!/^\d{1,15}\.\d{2}$/.test(v)) return json({error:"Enter SET and VALUE with two decimals"},400);
+        const number=b.manual===true?b.result_number:s.slice(-1)+v.split('.')[0].slice(-1);
+        if (typeof number!=="string"||!/^\d{2}$/.test(number)) return json({error:"Invalid number"},400);
+        const hour=9+(round-1)*2;
+        const at=new Date(Date.parse(date+'T'+String(hour).padStart(2,'0')+':00:00+06:30')).toISOString();
+        const status=b.action==='publish'?'published':b.auto===true?'scheduled':'draft';
+        await env.DB.prepare(`INSERT INTO simulation_results VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(result_date,round_number) DO UPDATE SET result_number=excluded.result_number,set_value=excluded.set_value,market_value=excluded.market_value,status=excluded.status,publish_at=excluded.publish_at`).bind(date,round,TIMES[round-1],number,s,v,status,at).run();
+        return json({success:true});
       }
-
-      // LATEST RESULT
-      if (path === "/api/latest" &&
-          method === "GET") {
-
-        const result = await env.DB.prepare(
-          `SELECT result_date, round_number,
-                  result_time, result_number
-           FROM results
-           WHERE result_date <= ?
-           ORDER BY result_date DESC,
-                    round_number DESC
-           LIMIT 1`
-        ).bind(today()).first();
-
-        return json({ result });
+      if (path === "/api/results" && method === "GET") {
+        const date=url.searchParams.get("date")||today();
+        if (!validDate(date)) return json({error:"Invalid date"},400);
+        const data=await env.DB.prepare("SELECT * FROM simulation_results WHERE result_date=? AND status='published' ORDER BY round_number").bind(date).all();
+        return json({date,results:data.results,source:"simulation"});
+      }
+      if (path === "/api/latest" && method === "GET") {
+        const result=await env.DB.prepare("SELECT * FROM simulation_results WHERE status='published' AND result_date<=? ORDER BY result_date DESC,round_number DESC LIMIT 1").bind(today()).first();
+        return json({result,source:"simulation"});
       }
 
       // AUTO API STATUS
