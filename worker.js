@@ -219,9 +219,12 @@ export default {
         if (row) return json({result:{...row,source:'simulation',ends_at:new Date(Date.parse(row.publish_at)+180000).toISOString()},source:'simulation',server_time:Date.now()});
         let response, data;
         try {
-          response = await fetch('https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT',{signal:AbortSignal.timeout(4500)});
+          response = await fetch('https://api.bybit.com/v5/market/tickers?category=spot&symbol=BTCUSDT',{signal:AbortSignal.timeout(4500)});
           if (!response.ok) return json({error:'Market data unavailable',upstream_status:response.status,server_time:Date.now(),result:null},503);
-          data = await response.json();
+          const payload = await response.json();
+          if (payload.retCode !== 0) return json({error:"Market provider error",upstream_code:payload.retCode,server_time:Date.now(),result:null},503);
+          const ticker = payload.result?.list?.[0];
+          data = {symbol:ticker?.symbol,closeTime:payload.time,lastPrice:ticker?.lastPrice,volume:ticker?.volume24h};
         } catch (e) {
           return json({error:'Market connection failed',upstream_error:e.name,server_time:Date.now(),result:null},503);
         }
