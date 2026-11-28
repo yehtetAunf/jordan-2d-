@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 const times = [
   '09:00 AM',
@@ -62,28 +62,30 @@ export default function App() {
   const held = latest?.source === 'simulation' && clock !== null && clock < Date.parse(latest.ends_at);
   const [shownCrypto, setShownCrypto] = useState(null);
   const [blinking, setBlinking] = useState(false);
-  const liveNumber = latest?.source === 'crypto' ? latest.result_number : null;
-  const liveSet = latest?.source === 'crypto' ? latest.set_value : null;
-  const liveValue = latest?.source === 'crypto' ? latest.market_value : null;
+  const pendingCrypto = useRef(null);
   useEffect(() => {
-    if (liveNumber === null || tab !== 'home' || isAdminPage) {
+    pendingCrypto.current = latest?.source === 'crypto' ? latest : null;
+  }, [latest]);
+  const liveActive = latest?.source === 'crypto' && tab === 'home' && !isAdminPage;
+  useEffect(() => {
+    if (!liveActive) {
       setBlinking(false);
       setShownCrypto(null);
       return;
     }
-    const next = {source: 'crypto', result_number: liveNumber, set_value: liveSet, market_value: liveValue};
-    if (!shownCrypto || shownCrypto.result_number === liveNumber) {
-      setBlinking(false);
-      setShownCrypto(next);
-      return;
-    }
-    setBlinking(true);
-    const timer = setTimeout(() => {
-      setShownCrypto(next);
-      setBlinking(false);
-    }, 1200);
-    return () => clearTimeout(timer);
-  }, [liveNumber, liveSet, liveValue, tab, isAdminPage]);
+    setShownCrypto(pendingCrypto.current);
+    let timers = [];
+    const cycle = () => {
+      setBlinking(true);
+      timers = [setTimeout(() => {
+        setShownCrypto(pendingCrypto.current);
+        setBlinking(false);
+        timers.push(setTimeout(cycle, 50));
+      }, 10000)];
+    };
+    cycle();
+    return () => timers.forEach(clearTimeout);
+  }, [liveActive]);
   const visible = latest?.source === 'simulation' ? (held ? latest : null) : latest?.source === 'crypto' ? (shownCrypto || latest) : null;
   const animateLive = blinking && latest?.source === 'crypto';
   const stamp = clock === null ? '' : new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Yangon',year:'numeric',month:'2-digit',day:'2-digit'}).format(clock).split('/').reverse().join('-') + ' | ' + new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Yangon',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).format(clock);
@@ -289,6 +291,7 @@ export default function App() {
                 {stamp ? `${held ? '✓ ' : ''}Updatet ${stamp}` : 'Waiting for server time'}
               </p>
 
+              <p className="result-source">{held ? "Simulated result" : "Live crypto · Not official SET"}</p>
             </section>
 
             <section className={`market${animateLive ? ' live-blink' : ''}`}>
@@ -349,6 +352,7 @@ export default function App() {
                   }>
                     {result?.result_number ?? '--'}
                   </strong>
+                  {result && <small className="result-source">Simulated</small>}
 
                 </div>
 

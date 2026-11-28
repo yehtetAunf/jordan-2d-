@@ -317,6 +317,8 @@ main { padding: 0 12px 12px; }
 @media(min-width:480px){ .admin-panel { padding:24px; } }
 
 /* Three brief fades before a new live result. */
-@keyframes live-result-blink { 0%, 100% { opacity: 1; } 45%, 55% { opacity: .18; } }
-.big-number.live-blink, .market.live-blink strong { animation: live-result-blink 400ms ease-in-out 3; }
+@keyframes live-result-blink { 0%, 23.43%, 100% { opacity: 1; } 10.54%, 12.89% { opacity: .18; } }
+.big-number.live-blink, .market.live-blink strong { animation: live-result-blink 3500ms ease-in-out 3; }
 @media (prefers-reduced-motion: reduce) { .big-number.live-blink, .market.live-blink strong { animation: none; } }
+
+.result-source { font-size: 11px; color: #aaa; text-align: center; }
