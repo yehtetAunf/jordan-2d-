@@ -249,7 +249,7 @@ export default function App() {
       </header>
 
       <main>
-        <p className="simulation-notice">Crypto-derived live data and labeled admin simulations — not official SET results.</p>
+        <p className="simulation-notice">Crypto and simulated results · Not official SET</p>
 
         {!isAdminPage && tab === 'home' && (
           <>
@@ -264,7 +264,7 @@ export default function App() {
 
               <p className="updated">
                 {stamp ? `${held ? '✓ ' : ''}Updatet ${stamp}` : 'Waiting for server time'}
-                {visible && <small style={{display:'block'}}>{held ? 'Admin simulation' : 'Live crypto data'}</small>}
+                {visible && <small style={{display:'block'}}>{held ? 'Admin simulation' : 'Live crypto'}</small>}
               </p>
 
             </section>
@@ -283,9 +283,7 @@ export default function App() {
 
             </section>
 
-            <p className="timezone">
-              Myanmar Time (UTC+6:30)
-            </p>
+
 
           </>
         )}
