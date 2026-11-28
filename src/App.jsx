@@ -50,6 +50,18 @@ export default function App() {
   const [currentDate, setCurrentDate] = useState(today);
   const [results, setResults] = useState([]);
   const [latest, setLatest] = useState(null);
+  const [clock, setClock] = useState(null);
+  const [serverOffset, setServerOffset] = useState(null);
+  useEffect(() => {
+    if (serverOffset === null) return;
+    const tick = () => setClock(Date.now() + serverOffset);
+    tick();
+    const timer = setInterval(tick, 200);
+    return () => clearInterval(timer);
+  }, [serverOffset]);
+  const held = latest?.source === 'simulation' && clock !== null && clock < Date.parse(latest.ends_at);
+  const visible = latest?.source === 'simulation' && !held ? null : latest;
+  const stamp = clock === null ? '' : new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Yangon',year:'numeric',month:'2-digit',day:'2-digit'}).format(clock).split('/').reverse().join('-') + ' | ' + new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Yangon',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).format(clock);
   const [admin, setAdmin] = useState(false);
   const [password, setPassword] = useState('');
   const [round, setRound] = useState(1);
@@ -101,18 +113,19 @@ export default function App() {
         if (active) {
           setResults(daily.results || []);
           setLatest(last.result || null);
+          if (Number.isFinite(last.server_time)) setServerOffset(last.server_time - Date.now());
           setOnline(true);
         }
 
       } catch {
-        if (active) setOnline(false);
+        if (active) { setOnline(false); setLatest(null); }
       }
     }
 
     setResults([]);
     load();
 
-    const timer = setInterval(load, 10000);
+    const timer = setInterval(load, 5000);
 
     return () => {
       active = false;
@@ -240,7 +253,7 @@ export default function App() {
       </header>
 
       <main>
-        <p className="simulation-notice">SIMULATION / ADMIN-GENERATED RESULTS — Not live market data or official lottery results.</p>
+        <p className="simulation-notice">Crypto-derived live data and labeled admin simulations — not official SET results.</p>
 
         {!isAdminPage && tab === 'home' && (
           <>
@@ -250,13 +263,12 @@ export default function App() {
               <div className="watermark">✶</div>
 
               <div className="big-number">
-                {latest?.result_number ?? '--'}
+                {visible?.result_number ?? '--'}
               </div>
 
               <p className="updated">
-                {latest
-                  ? `✓ Result ${latest.result_date} | ${latest.result_time}`
-                  : 'Waiting for result'}
+                {stamp ? `${held ? '✓ ' : ''}Updatet ${stamp}` : 'Waiting for server time'}
+                {visible && <small style={{display:'block'}}>{held ? 'Admin simulation' : 'Live crypto data'}</small>}
               </p>
 
             </section>
@@ -265,12 +277,12 @@ export default function App() {
 
               <div>
                 <span>SET</span>
-                <strong>{latest?.set_value ?? "--"}</strong>
+                <strong>{visible?.set_value ?? "--"}</strong>
               </div>
 
               <div>
                 <span>VALUE</span>
-                <strong>{latest?.market_value ?? "--"}</strong>
+                <strong>{visible?.market_value ?? "--"}</strong>
               </div>
 
             </section>
@@ -321,6 +333,7 @@ export default function App() {
                   }>
                     {result?.result_number ?? '--'}
                   </strong>
+                  {result && <small>Admin simulation</small>}
 
                 </div>
 
@@ -427,7 +440,7 @@ export default function App() {
                 <section className="time-grid">
                   {times.map((t,i)=>{const r=history.find(x=>x.round_number===i+1);return <div className="time-card" key={t} onClick={()=>{setRound(i+1);if(r){setSetValue(r.set_value);setMarketValue(r.market_value);}}}><span>{t}</span><strong>{r?.result_number??'--'}</strong><small>{r?.status??'Not set'}</small></div>})}
                 </section>
-                <p>Auto API: Not configured</p>
+                <p>Live crypto feed configured</p>
 
                 <button
                   disabled={busy}
