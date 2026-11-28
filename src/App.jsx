@@ -104,22 +104,18 @@ export default function App() {
     let active = true;
 
     async function load() {
-      try {
-        const [daily, last] = await Promise.all([
-          api('results?date=' + selectedDate),
-          api('latest')
-        ]);
+      const [daily, last, time] = await Promise.allSettled([
+        api('results?date=' + selectedDate), api('latest'), api('time')
+      ]);
+      if (!active) return;
+      if (daily.status === 'fulfilled') setResults(daily.value.results || []);
+      if (last.status === 'fulfilled') {
+        setLatest(last.value.result || null);
+        setOnline(Boolean(last.value.result));
+      } else { setOnline(false); setLatest(null); }
+      const serverTime = time.status === 'fulfilled' ? time.value.server_time : last.status === 'fulfilled' ? last.value.server_time : null;
+      if (Number.isFinite(serverTime)) setServerOffset(serverTime - Date.now());
 
-        if (active) {
-          setResults(daily.results || []);
-          setLatest(last.result || null);
-          if (Number.isFinite(last.server_time)) setServerOffset(last.server_time - Date.now());
-          setOnline(true);
-        }
-
-      } catch {
-        if (active) { setOnline(false); setLatest(null); }
-      }
     }
 
     setResults([]);
