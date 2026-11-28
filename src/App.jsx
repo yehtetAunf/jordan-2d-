@@ -54,6 +54,16 @@ export default function App() {
   const [password, setPassword] = useState('');
   const [round, setRound] = useState(1);
   const [number, setNumber] = useState('');
+  const [setValue, setSetValue] = useState('');
+  const [marketValue, setMarketValue] = useState('');
+  const [manual, setManual] = useState(false);
+  const [auto, setAuto] = useState(true);
+  const [history, setHistory] = useState([]);
+  const computed = /^\d+\.\d{2}$/.test(setValue) && /^\d+\.\d{2}$/.test(marketValue) ? setValue.slice(-1)+marketValue.split('.')[0].slice(-1) : '--';
+  async function loadHistory(d) {
+    const data=await api('admin/schedules?date='+d);
+    setHistory(data.results || []);
+  }
   const [adminDate, setAdminDate] = useState(today);
   const [message, setMessage] = useState('');
   const [online, setOnline] = useState(false);
@@ -124,6 +134,12 @@ export default function App() {
 
   }, [isAdminPage]);
 
+  useEffect(() => {
+    if (!isAdminPage || !admin) return;
+    setHistory([]);
+    loadHistory(adminDate).catch(e=>setMessage(e.message));
+  }, [admin, adminDate]);
+
   function navigate(next) {
     if (isAdminPage) return;
     setMessage('');
@@ -152,7 +168,7 @@ export default function App() {
     }
   }
 
-  async function save(e) {
+  async function save(e, action = "schedule") {
     e.preventDefault();
 
     setBusy(true);
@@ -162,11 +178,12 @@ export default function App() {
       await api('admin/result', {
         result_date: adminDate,
         round_number: Number(round),
-        result_number: number
+        result_number: manual ? number : computed,
+        set_value: setValue, market_value: marketValue, manual, auto, action
       });
 
-      setMessage('✓ Result saved successfully');
-      setNumber('');
+      await loadHistory(adminDate);
+      setMessage('✓ Saved successfully');
 
     } catch (error) {
       setMessage(error.message);
@@ -218,6 +235,7 @@ export default function App() {
       </header>
 
       <main>
+        <p className="simulation-notice">SIMULATION / ADMIN-GENERATED RESULTS — Not live market data or official lottery results.</p>
 
         {!isAdminPage && tab === 'home' && (
           <>
@@ -242,12 +260,12 @@ export default function App() {
 
               <div>
                 <span>SET</span>
-                <strong>--</strong>
+                <strong>{latest?.set_value ?? "--"}</strong>
               </div>
 
               <div>
                 <span>VALUE</span>
-                <strong>--</strong>
+                <strong>{latest?.market_value ?? "--"}</strong>
               </div>
 
             </section>
@@ -373,6 +391,11 @@ export default function App() {
 
                   </select>
 
+                  <label>SET</label>
+                  <input value={setValue} onChange={e=>setSetValue(e.target.value)} inputMode="decimal" required />
+                  <label>VALUE</label>
+                  <input value={marketValue} onChange={e=>setMarketValue(e.target.value)} inputMode="decimal" required />
+                  <label><input type="checkbox" checked={manual} onChange={e=>setManual(e.target.checked)} /> Manual 2D Input</label>
                   <label>2D Result</label>
 
                   <input
@@ -381,7 +404,8 @@ export default function App() {
                     pattern="[0-9]{2}"
                     maxLength={2}
                     placeholder="00 - 99"
-                    value={number}
+                    value={manual ? number : computed}
+                    readOnly={!manual}
                     onChange={e => setNumber(
                       e.target.value
                         .replace(/\D/g, '')
@@ -391,11 +415,18 @@ export default function App() {
                   />
 
                   <button disabled={busy}>
-                    {busy ? 'SAVING...' : 'SAVE RESULT'}
+                    {busy ? 'SAVING...' : 'SAVE SCHEDULE'}
                   </button>
 
+                  <label><input type="checkbox" checked={auto} onChange={e=>setAuto(e.target.checked)} /> Auto Publish</label>
+                  <button type="button" disabled={busy} onClick={e=>save(e,'publish')}>PUBLISH NOW</button>
+                  <button type="button" disabled={busy} onClick={e=>save(e,'undo')}>UNDO PUBLISH</button>
                 </form>
-
+                <h2>History / Load Date</h2>
+                <button disabled={busy} onClick={()=>loadHistory(adminDate).catch(e=>setMessage(e.message))}>LOAD DATE</button>
+                <section className="time-grid">
+                  {times.map((t,i)=>{const r=history.find(x=>x.round_number===i+1);return <div className="time-card" key={t} onClick={()=>{setRound(i+1);if(r){setSetValue(r.set_value);setMarketValue(r.market_value);setNumber(r.result_number);setManual(true);}}}><span>{t}</span><strong>{r?.result_number??'--'}</strong><small>{r?.status??'Not set'}</small></div>})}
+                </section>
                 <p>Auto API: Not configured</p>
 
                 <button
