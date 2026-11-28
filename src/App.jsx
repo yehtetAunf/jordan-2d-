@@ -60,7 +60,32 @@ export default function App() {
     return () => clearInterval(timer);
   }, [serverOffset]);
   const held = latest?.source === 'simulation' && clock !== null && clock < Date.parse(latest.ends_at);
-  const visible = latest?.source === 'simulation' && !held ? null : latest;
+  const [shownCrypto, setShownCrypto] = useState(null);
+  const [blinking, setBlinking] = useState(false);
+  const liveNumber = latest?.source === 'crypto' ? latest.result_number : null;
+  const liveSet = latest?.source === 'crypto' ? latest.set_value : null;
+  const liveValue = latest?.source === 'crypto' ? latest.market_value : null;
+  useEffect(() => {
+    if (liveNumber === null || tab !== 'home' || isAdminPage) {
+      setBlinking(false);
+      setShownCrypto(null);
+      return;
+    }
+    const next = {source: 'crypto', result_number: liveNumber, set_value: liveSet, market_value: liveValue};
+    if (!shownCrypto || shownCrypto.result_number === liveNumber) {
+      setBlinking(false);
+      setShownCrypto(next);
+      return;
+    }
+    setBlinking(true);
+    const timer = setTimeout(() => {
+      setShownCrypto(next);
+      setBlinking(false);
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [liveNumber, liveSet, liveValue, tab, isAdminPage]);
+  const visible = latest?.source === 'simulation' ? (held ? latest : null) : latest?.source === 'crypto' ? (shownCrypto || latest) : null;
+  const animateLive = blinking && latest?.source === 'crypto';
   const stamp = clock === null ? '' : new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Yangon',year:'numeric',month:'2-digit',day:'2-digit'}).format(clock).split('/').reverse().join('-') + ' | ' + new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Yangon',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).format(clock);
   const [admin, setAdmin] = useState(false);
   const [password, setPassword] = useState('');
@@ -256,7 +281,7 @@ export default function App() {
             <section className="hero">
 
 
-              <div className="big-number">
+              <div className={`big-number${animateLive ? ' live-blink' : ''}`}>
                 {visible?.result_number ?? '--'}
               </div>
 
@@ -266,7 +291,7 @@ export default function App() {
 
             </section>
 
-            <section className="market">
+            <section className={`market${animateLive ? ' live-blink' : ''}`}>
 
               <div>
                 <span>SET</span>
