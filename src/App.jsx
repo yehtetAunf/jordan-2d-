@@ -249,14 +249,12 @@ export default function App() {
       </header>
 
       <main>
-        <p className="simulation-notice">Crypto and simulated results · Not official SET</p>
 
         {!isAdminPage && tab === 'home' && (
           <>
 
             <section className="hero">
 
-              <div className="watermark">✶</div>
 
               <div className="big-number">
                 {visible?.result_number ?? '--'}
@@ -264,7 +262,6 @@ export default function App() {
 
               <p className="updated">
                 {stamp ? `${held ? '✓ ' : ''}Updatet ${stamp}` : 'Waiting for server time'}
-                {visible && <small style={{display:'block'}}>{held ? 'Admin simulation' : 'Live crypto'}</small>}
               </p>
 
             </section>
@@ -327,7 +324,6 @@ export default function App() {
                   }>
                     {result?.result_number ?? '--'}
                   </strong>
-                  {result && <small>Admin simulation</small>}
 
                 </div>
 
