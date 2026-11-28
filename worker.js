@@ -210,18 +210,24 @@ export default {
         const data=await env.DB.prepare("SELECT * FROM simulation_results WHERE result_date=? AND status='published' ORDER BY round_number").bind(date).all();
         return json({date,results:data.results,source:"simulation"});
       }
+      if (path === "/api/time" && method === "GET") return json({server_time:Date.now()});
       if (path === "/api/latest" && method === "GET") {
         const now = new Date();
         const start = new Date(now.getTime()-180000).toISOString();
         const at = now.toISOString();
         const row = await env.DB.prepare("SELECT * FROM simulation_results WHERE status IN ('scheduled','published') AND publish_at<=? AND publish_at>? ORDER BY publish_at DESC LIMIT 1").bind(at,start).first();
         if (row) return json({result:{...row,source:'simulation',ends_at:new Date(Date.parse(row.publish_at)+180000).toISOString()},source:'simulation',server_time:Date.now()});
-        const response = await fetch('https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT',{signal:AbortSignal.timeout(4500)});
-        if (!response.ok) return json({error:'Market data unavailable'},503);
-        const data = await response.json();
-        if (data.symbol !== 'BTCUSDT' || !Number.isFinite(Number(data.closeTime)) || Math.abs(Date.now()-Number(data.closeTime))>60000 || !/^\d+(\.\d+)?$/.test(String(data.lastPrice)) || !/^\d+(\.\d+)?$/.test(String(data.volume))) return json({error:'Invalid or stale market data'},503);
+        let response, data;
+        try {
+          response = await fetch('https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT',{signal:AbortSignal.timeout(4500)});
+          if (!response.ok) return json({error:'Market data unavailable',upstream_status:response.status,server_time:Date.now(),result:null},503);
+          data = await response.json();
+        } catch (e) {
+          return json({error:'Market connection failed',upstream_error:e.name,server_time:Date.now(),result:null},503);
+        }
+        if (data.symbol !== 'BTCUSDT' || !Number.isFinite(Number(data.closeTime)) || Math.abs(Date.now()-Number(data.closeTime))>60000 || !/^\d+(\.\d+)?$/.test(String(data.lastPrice)) || !/^\d+(\.\d+)?$/.test(String(data.volume))) return json({error:'Invalid or stale market data',server_time:Date.now(),result:null},503);
         const s=Number(data.lastPrice).toFixed(2), v=Number(data.volume).toFixed(2);
-        if (!/^\d+\.\d{2}$/.test(s)||!/^\d+\.\d{2}$/.test(v)) return json({error:'Invalid market data'},503);
+        if (!/^\d+\.\d{2}$/.test(s)||!/^\d+\.\d{2}$/.test(v)) return json({error:'Invalid market data',server_time:Date.now(),result:null},503);
         return json({result:{result_number:s.slice(-1)+v.split('.')[0].slice(-1),set_value:s,market_value:v,source:'crypto',captured_at:new Date(Number(data.closeTime)).toISOString()},source:'crypto',server_time:Date.now()});
       }
 
