@@ -1,10 +1,14 @@
 import React, { useState, useEffect } from 'react';
 
 const times = [
-  '09:00 AM', '11:00 AM',
-  '01:00 PM', '03:00 PM',
-  '05:00 PM', '07:00 PM',
-  '09:00 PM', '11:00 PM'
+  '09:00 AM',
+  '11:00 AM',
+  '01:00 PM',
+  '03:00 PM',
+  '05:00 PM',
+  '07:00 PM',
+  '09:00 PM',
+  '11:00 PM'
 ];
 
 const today = () =>
@@ -25,15 +29,25 @@ async function api(path, body) {
   });
 
   const data = await res.json();
+
   if (!res.ok) {
     throw new Error(data.error || 'Request failed');
   }
+
   return data;
 }
 
 export default function App() {
-  const [tab, setTab] = useState('home');
+
+  const isAdminPage =
+    window.location.pathname.replace(/\/+$/, '') === '/admin';
+
+  const [tab, setTab] = useState(
+    isAdminPage ? 'admin' : 'home'
+  );
+
   const [date, setDate] = useState(today);
+  const [currentDate, setCurrentDate] = useState(today);
   const [results, setResults] = useState([]);
   const [latest, setLatest] = useState(null);
   const [admin, setAdmin] = useState(false);
@@ -44,11 +58,23 @@ export default function App() {
   const [message, setMessage] = useState('');
   const [online, setOnline] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(isAdminPage);
 
   const selectedDate =
-    tab === 'calendar' ? date : today();
+    tab === 'calendar' ? date : currentDate;
 
   useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentDate(today());
+    }, 10000);
+
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+
+    if (isAdminPage) return;
+
     let active = true;
 
     async function load() {
@@ -63,6 +89,7 @@ export default function App() {
           setLatest(last.result || null);
           setOnline(true);
         }
+
       } catch {
         if (active) setOnline(false);
       }
@@ -70,36 +97,56 @@ export default function App() {
 
     setResults([]);
     load();
+
     const timer = setInterval(load, 10000);
 
     return () => {
       active = false;
       clearInterval(timer);
     };
-  }, [selectedDate, tab]);
+
+  }, [selectedDate, tab, isAdminPage]);
 
   useEffect(() => {
+
+    if (!isAdminPage) return;
+
     api('admin/session')
-      .then(data => setAdmin(data.authenticated))
-      .catch(() => setAdmin(false));
-  }, []);
+      .then(data => {
+        setAdmin(data.authenticated);
+        setOnline(true);
+      })
+      .catch(() => {
+        setAdmin(false);
+        setOnline(false);
+      })
+      .finally(() => setChecking(false));
+
+  }, [isAdminPage]);
 
   function navigate(next) {
+    if (isAdminPage) return;
     setMessage('');
     setTab(next);
+    window.scrollTo(0, 0);
   }
 
   async function login(e) {
     e.preventDefault();
+
     setBusy(true);
     setMessage('');
 
     try {
       await api('admin/login', { password });
+
       setAdmin(true);
+      setOnline(true);
       setPassword('');
+
     } catch (error) {
       setMessage(error.message);
+
     } finally {
       setBusy(false);
     }
@@ -107,6 +154,7 @@ export default function App() {
 
   async function save(e) {
     e.preventDefault();
+
     setBusy(true);
     setMessage('');
 
@@ -117,42 +165,67 @@ export default function App() {
         result_number: number
       });
 
-      setMessage('Result saved successfully');
+      setMessage('✓ Result saved successfully');
       setNumber('');
+
     } catch (error) {
       setMessage(error.message);
+
+      try {
+        const session = await api('admin/session');
+        setAdmin(session.authenticated);
+      } catch {}
+
     } finally {
       setBusy(false);
     }
   }
 
   async function logout() {
+
+    setBusy(true);
+
     try {
       await api('admin/logout', {});
+
       setAdmin(false);
+      setPassword('');
       setMessage('');
+
     } catch (error) {
       setMessage(error.message);
+
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
     <div className="app">
+
       <header className="header">
+
         <h1 onClick={() => navigate('home')}>
           🇯🇴 JORDAN 2D
         </h1>
 
         <span className="status">
-          {online ? 'ONLINE' : 'OFFLINE'} ●
+          {isAdminPage
+            ? 'ADMIN'
+            : online ? 'ONLINE ●' : 'OFFLINE ●'}
         </span>
+
       </header>
 
       <main>
-        {tab === 'home' && (
+
+        {!isAdminPage && tab === 'home' && (
           <>
+
             <section className="hero">
+
               <div className="watermark">✶</div>
+
               <div className="big-number">
                 {latest?.result_number ?? '--'}
               </div>
@@ -162,80 +235,120 @@ export default function App() {
                   ? `✓ Result ${latest.result_date} | ${latest.result_time}`
                   : 'Waiting for result'}
               </p>
+
             </section>
 
             <section className="market">
+
               <div>
                 <span>SET</span>
                 <strong>--</strong>
               </div>
+
               <div>
                 <span>VALUE</span>
                 <strong>--</strong>
               </div>
+
             </section>
 
             <p className="timezone">
               Myanmar Time (UTC+6:30)
             </p>
+
           </>
         )}
 
-        {tab === 'calendar' && (
+        {!isAdminPage && tab === 'calendar' && (
+
           <section className="panel">
+
             <h2>2D HISTORY</h2>
+
             <input
               type="date"
               value={date}
-              max={today()}
+              max={currentDate}
               onChange={e => setDate(e.target.value)}
             />
+
           </section>
+
         )}
 
-        {(tab === 'home' || tab === 'calendar') && (
+        {!isAdminPage &&
+          (tab === 'home' || tab === 'calendar') && (
+
           <section className="time-grid">
+
             {times.map((time, i) => {
+
               const result = results.find(
                 r => Number(r.round_number) === i + 1
               );
 
               return (
+
                 <div className="time-card" key={time}>
+
                   <span>◷ {time}</span>
+
                   <strong className={
                     result ? '' : 'pending'
                   }>
                     {result?.result_number ?? '--'}
                   </strong>
+
                 </div>
+
               );
             })}
+
           </section>
+
         )}
 
-        {tab === 'admin' && (
-          <section className="panel">
-            <h2>ADMIN PANEL</h2>
+        {isAdminPage && (
 
-            {!admin ? (
+          <section className="panel">
+
+            <h2>
+              {admin ? 'ADMIN PANEL' : 'ADMIN LOGIN'}
+            </h2>
+
+            {checking ? (
+
+              <p>Checking session...</p>
+
+            ) : !admin ? (
+
               <form onSubmit={login}>
+
                 <label>Admin Password</label>
+
                 <input
                   type="password"
+                  placeholder="Enter password"
                   autoComplete="current-password"
                   value={password}
                   onChange={e => setPassword(e.target.value)}
                   required
                 />
+
                 <button disabled={busy}>
-                  LOGIN
+                  {busy ? 'PLEASE WAIT...' : 'LOGIN'}
                 </button>
+
               </form>
+
             ) : (
+
               <>
+
                 <form onSubmit={save}>
+
                   <label>Result Date</label>
+
                   <input
                     type="date"
                     value={adminDate}
@@ -243,62 +356,92 @@ export default function App() {
                     required
                   />
 
-                  <label>Round</label>
+                  <label>Round Time</label>
+
                   <select
                     value={round}
                     onChange={e => setRound(e.target.value)}
                   >
+
                     {times.map((time, i) => (
+
                       <option key={time} value={i + 1}>
                         {time}
                       </option>
+
                     ))}
+
                   </select>
 
                   <label>2D Result</label>
+
                   <input
+                    type="text"
                     inputMode="numeric"
                     pattern="[0-9]{2}"
                     maxLength={2}
-                    placeholder="00 – 99"
+                    placeholder="00 - 99"
                     value={number}
                     onChange={e => setNumber(
-                      e.target.value.replace(/\D/g, '').slice(0, 2)
+                      e.target.value
+                        .replace(/\D/g, '')
+                        .slice(0, 2)
                     )}
                     required
                   />
 
                   <button disabled={busy}>
-                    SAVE RESULT
+                    {busy ? 'SAVING...' : 'SAVE RESULT'}
                   </button>
+
                 </form>
 
                 <p>Auto API: Not configured</p>
-                <button onClick={logout}>LOGOUT</button>
+
+                <button
+                  disabled={busy}
+                  onClick={logout}
+                  style={{ background: '#ce1126' }}
+                >
+                  LOGOUT
+                </button>
+
               </>
+
             )}
 
             <p role="status">{message}</p>
+
           </section>
+
         )}
 
-        <nav className="navigation">
-          <button onClick={() => navigate('home')}>
-            HOME
-          </button>
-          <button onClick={() => navigate('calendar')}>
-            2D HISTORY
-          </button>
-          <button onClick={() => navigate('admin')}>
-            ADMIN
-          </button>
-        </nav>
+        {!isAdminPage && (
+
+          <nav className="navigation">
+
+            <button onClick={() => navigate('home')}>
+              HOME
+            </button>
+
+            <button onClick={() => navigate('calendar')}>
+              2D HISTORY
+            </button>
+
+          </nav>
+
+        )}
+
       </main>
 
       <footer>
+
         🇯🇴 JORDAN 2D
+
         <div className="flag-stripe" />
+
       </footer>
+
     </div>
   );
 }
