@@ -291,7 +291,6 @@ export default function App() {
                 {stamp ? `${held ? '✓ ' : ''}Updatet ${stamp}` : 'Waiting for server time'}
               </p>
 
-              <p className="result-source">{held ? "Simulated result" : "Live crypto · Not official SET"}</p>
             </section>
 
             <section className={`market${animateLive ? ' live-blink' : ''}`}>
