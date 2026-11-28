@@ -340,7 +340,7 @@ export default function App() {
 
         {isAdminPage && (
 
-          <section className="panel">
+          <section className="panel admin-panel">
 
             <h2>
               {admin ? 'ADMIN PANEL' : 'ADMIN LOGIN'}
