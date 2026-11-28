@@ -1,0 +1,13 @@
+
+{
+  "name": "Jordan 2D",
+  "short_name": "Jordan 2D",
+  "description": "Jordan 2D Result Application",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101010",
+  "theme_color": "#007a3d",
+  "lang": "my",
+  "icons": []
+}
