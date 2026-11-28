@@ -9,3 +9,5 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <App />
   </React.StrictMode>
 );
+
+for (const type of ["copy", "contextmenu"]) { document.addEventListener(type, event => { if (!event.target.closest?.("input, textarea, [contenteditable=true]")) event.preventDefault(); }); }

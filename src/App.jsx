@@ -351,7 +351,7 @@ export default function App() {
                   }>
                     {result?.result_number ?? '--'}
                   </strong>
-                  {result && <small className="result-source">Simulated</small>}
+
 
                 </div>
 
@@ -361,6 +361,8 @@ export default function App() {
           </section>
 
         )}
+
+        {!isAdminPage && <p className="simulation-notice">Simulated results · Not official SET</p>}
 
         {isAdminPage && (
 
