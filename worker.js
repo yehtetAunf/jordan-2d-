@@ -211,8 +211,18 @@ export default {
         return json({date,results:data.results,source:"simulation"});
       }
       if (path === "/api/latest" && method === "GET") {
-        const result=await env.DB.prepare("SELECT * FROM simulation_results WHERE status='published' AND result_date<=? ORDER BY result_date DESC,round_number DESC LIMIT 1").bind(today()).first();
-        return json({result,source:"simulation"});
+        const now = new Date();
+        const start = new Date(now.getTime()-180000).toISOString();
+        const at = now.toISOString();
+        const row = await env.DB.prepare("SELECT * FROM simulation_results WHERE status IN ('scheduled','published') AND publish_at<=? AND publish_at>? ORDER BY publish_at DESC LIMIT 1").bind(at,start).first();
+        if (row) return json({result:{...row,source:'simulation',ends_at:new Date(Date.parse(row.publish_at)+180000).toISOString()},source:'simulation',server_time:Date.now()});
+        const response = await fetch('https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT',{signal:AbortSignal.timeout(4500)});
+        if (!response.ok) return json({error:'Market data unavailable'},503);
+        const data = await response.json();
+        if (data.symbol !== 'BTCUSDT' || !Number.isFinite(Number(data.closeTime)) || Math.abs(Date.now()-Number(data.closeTime))>60000 || !/^\d+(\.\d+)?$/.test(String(data.lastPrice)) || !/^\d+(\.\d+)?$/.test(String(data.volume))) return json({error:'Invalid or stale market data'},503);
+        const s=Number(data.lastPrice).toFixed(2), v=Number(data.volume).toFixed(2);
+        if (!/^\d+\.\d{2}$/.test(s)||!/^\d+\.\d{2}$/.test(v)) return json({error:'Invalid market data'},503);
+        return json({result:{result_number:s.slice(-1)+v.split('.')[0].slice(-1),set_value:s,market_value:v,source:'crypto',captured_at:new Date(Number(data.closeTime)).toISOString()},source:'crypto',server_time:Date.now()});
       }
 
       // AUTO API STATUS
@@ -224,8 +234,8 @@ export default {
         }
 
         return json({
-          enabled: false,
-          status: "API not configured"
+          enabled: true,
+          status: "Crypto feed configured"
         });
       }
 
