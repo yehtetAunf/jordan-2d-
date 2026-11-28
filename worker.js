@@ -196,7 +196,7 @@ export default {
         }
         const s=String(b.set_value??'').trim(), v=String(b.market_value??'').trim();
         if (!/^\d{1,15}\.\d{2}$/.test(s)||!/^\d{1,15}\.\d{2}$/.test(v)) return json({error:"Enter SET and VALUE with two decimals"},400);
-        const number=b.manual===true?b.result_number:s.slice(-1)+v.split('.')[0].slice(-1);
+        const number=s.slice(-1)+v.split('.')[0].slice(-1);
         if (typeof number!=="string"||!/^\d{2}$/.test(number)) return json({error:"Invalid number"},400);
         const hour=9+(round-1)*2;
         const at=new Date(Date.parse(date+'T'+String(hour).padStart(2,'0')+':00:00+06:30')).toISOString();
