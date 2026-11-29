@@ -63,6 +63,14 @@ function validDate(date) {
     d.toISOString().slice(0, 10) === date;
 }
 
+async function control(env) {
+  const now = new Date(Date.now()+23400000).toISOString();
+  const day=now.slice(0,10), hour=Number(now.slice(11,13));
+  await env.DB.prepare("UPDATE live_control SET enabled=1 WHERE id=1 AND enabled=0 AND auto_open=1 AND off_date<? AND ?>=8").bind(day,hour).run();
+  const c=await env.DB.prepare('SELECT * FROM live_control WHERE id=1').first();
+  return {...c, day, mode:c.enabled?'live':c.off_date===day?'paused':'closed'};
+}
+
 export default {
   async scheduled(event, env) {
     await env.DB.prepare("UPDATE simulation_results SET status='published' WHERE status='scheduled' AND publish_at<=?").bind(new Date(event.scheduledTime).toISOString()).run();
@@ -217,12 +225,31 @@ export default {
         return json({date,results:data.results,source:"simulation"});
       }
       if (path === "/api/time" && method === "GET") return json({server_time:Date.now()});
+      if (path === '/api/admin/live-control') {
+        if (!await isAdmin(request,env)) return json({error:'Unauthorized'},401);
+        if (method==='POST') {
+          const b=await request.json();
+          const c=await control(env);
+          if (typeof b.auto_open==='boolean') await env.DB.prepare('UPDATE live_control SET auto_open=? WHERE id=1').bind(Number(b.auto_open)).run();
+          if (typeof b.enabled==='boolean') {
+            await env.DB.prepare('UPDATE live_control SET enabled=?,off_date=? WHERE id=1').bind(Number(b.enabled),b.enabled?'':c.day).run();
+          }
+        }
+        const c=await control(env);
+        return json({enabled:!!c.enabled,auto_open:!!c.auto_open,mode:c.mode});
+      }
       if (path === "/api/latest" && method === "GET") {
+        const c=await control(env);
+        if(c.mode==='closed') return json({result:null,mode:'closed',auto_open:!!c.auto_open,server_time:Date.now()});
+        if(c.mode==='paused') {
+          const saved=c.snapshot?JSON.parse(c.snapshot):null;
+          return json({result:saved,mode:'paused',auto_open:!!c.auto_open,server_time:Date.now()});
+        }
         const now = new Date();
         const start = new Date(now.getTime()-180000).toISOString();
         const at = now.toISOString();
         const row = await env.DB.prepare("SELECT * FROM simulation_results WHERE status IN ('scheduled','published') AND publish_at<=? AND publish_at>? ORDER BY publish_at DESC LIMIT 1").bind(at,start).first();
-        if (row) return json({result:{...row,source:'simulation',ends_at:new Date(Date.parse(row.publish_at)+180000).toISOString()},source:'simulation',server_time:Date.now()});
+        if (row) { const result={...row,source:'simulation',ends_at:new Date(Date.parse(row.publish_at)+180000).toISOString()}; await env.DB.prepare('UPDATE live_control SET snapshot=? WHERE id=1 AND enabled=1').bind(JSON.stringify(result)).run(); return json({result,mode:'live',source:'simulation',server_time:Date.now()}); }
         let response, data;
         try {
           response = await fetch('https://api.exchange.coinbase.com/products/BTC-USD/ticker',{signal:AbortSignal.timeout(4500)});
@@ -235,7 +262,9 @@ export default {
         if (data.symbol !== 'BTC-USD' || !Number.isFinite(Number(data.closeTime)) || Math.abs(Date.now()-Number(data.closeTime))>60000 || !/^\d+(\.\d+)?$/.test(String(data.lastPrice)) || !/^\d+(\.\d+)?$/.test(String(data.volume))) return json({error:'Invalid or stale market data',server_time:Date.now(),result:null},503);
         const s=Number(data.volume).toFixed(2), v=Number(data.lastPrice).toFixed(2);
         if (!/^\d+\.\d{2}$/.test(s)||!/^\d+\.\d{2}$/.test(v)) return json({error:'Invalid market data',server_time:Date.now(),result:null},503);
-        return json({result:{result_number:s.slice(-1)+v.split('.')[0].slice(-1),set_value:s,market_value:v,source:'crypto',captured_at:new Date(Number(data.closeTime)).toISOString()},source:'crypto',server_time:Date.now()});
+        const result={result_number:s.slice(-1)+v.split('.')[0].slice(-1),set_value:s,market_value:v,source:'crypto',captured_at:new Date(Number(data.closeTime)).toISOString()};
+        await env.DB.prepare('UPDATE live_control SET snapshot=? WHERE id=1 AND enabled=1').bind(JSON.stringify(result)).run();
+        return json({result,mode:'live',source:'crypto',server_time:Date.now()});
       }
 
       // AUTO API STATUS
