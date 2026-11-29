@@ -514,13 +514,17 @@ export default function App() {
                   <button type="button" disabled={busy} onClick={e=>save(e,'undo')}>UNDO PUBLISH</button>
                   {notice && <div role="status" aria-live="polite" style={{padding: '12px', marginTop: '12px', borderRadius: '8px', background: notice.ok ? '#e8f5e9' : '#fdecec', color: notice.ok ? '#007a3d' : '#a51d2d', fontWeight: 600}}>{notice.text}</div>}
                 </form>
-                <h2>History / Date Results</h2><p>Past dates only</p>
-                <label>Result Date</label><input type="date" value={historyDate} onChange={e=>setHistoryDate(e.target.value)} />
-                <button className="load-date" disabled={busy} onClick={()=>loadHistory(historyDate).catch(e=>setMessage(e.message))}>LOAD DATE</button>
-                <section className="time-grid admin-rounds">
-                  {times.map((t,i)=>{const r=history.find(x=>Number(x.round_number)===i+1); return <div className="time-card" key={t}><span>{t}</span><strong>{r?.result_number??'--'}</strong><small>{r?.status??'Not set'}</small><button type="button" disabled={busy || historyDate>=today()} onClick={()=>setDrafts(old=>({...old,[i+1]:r?.result_number??''}))}>EDIT</button><input aria-label={t+' 2D result'} placeholder="00–99" inputMode="numeric" maxLength={2} disabled={busy || historyDate>=today()} value={drafts[i+1]??''} onChange={e=>setDrafts(old=>({...old,[i+1]:e.target.value.replace(/[^0-9]/g,'').slice(0,2)}))}/></div>})}
+                <section className="history-editor">
+                  <h2>History / Date Results</h2>
+                  <label htmlFor="history-result-date">Result Date</label>
+                  <input id="history-result-date" type="date" value={historyDate} onChange={e=>setHistoryDate(e.target.value)} />
+                  <button className="load-date" disabled={busy} onClick={()=>loadHistory(historyDate).catch(e=>setMessage(e.message))}>Load Date</button>
+                  <section className="history-editor-grid">
+                    {times.map((t,i)=>{const r=history.find(x=>Number(x.round_number)===i+1); return <div className="history-editor-round" key={t}><span>{t}</span><input aria-label={t+' simulated 2D result'} placeholder={r?.result_number??'--'} inputMode="numeric" maxLength={2} disabled={busy || historyDate>=today()} value={drafts[i+1]??''} onChange={e=>setDrafts(old=>({...old,[i+1]:e.target.value.replace(/[^0-9]/g,'').slice(0,2)}))}/></div>})}
+                  </section>
+                  <button className="load-date" disabled={busy || historyDate>=today()} onClick={saveRounds}>Save 8 Rounds</button>
+                  <p className="history-editor-note">Simulated results · Past dates only</p>
                 </section>
-                <button className="load-date" disabled={busy || historyDate>=today()} onClick={saveRounds}>SAVE 8 ROUNDS</button>
                 <p>Live crypto feed configured</p>
                 <button type="button" onClick={()=>window.location.assign("/")}>User App သို့ သွားရန်</button>
 

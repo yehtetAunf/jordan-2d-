@@ -365,3 +365,17 @@ input, textarea, [contenteditable="true"] { user-select: text; -webkit-user-sele
 .home-view .market strong { color: #111111; }
 .home-view .time-card .pending { color: #858585; }
 .home-view .admin-return { color: var(--green); border-color: var(--green); }
+
+/* Admin history editor: compact two-column reference layout. */
+.admin-view .history-editor { margin: 28px 0; color: #fff; }
+.admin-view .history-editor h2 { font-size: 24px; margin: 0 0 20px; }
+.admin-view .history-editor > label { display:block; font-size:18px; margin:0 0 8px; }
+.admin-view .history-editor > input { box-sizing:border-box; width:100%; min-height:64px; border-radius:17px; padding:14px 18px; font-size:22px; }
+.admin-view .history-editor > .load-date { width:100%; min-height:58px; margin:22px 0; border:1px solid #345d7e; border-radius:18px; background:#112e47; color:#ffce35; font-size:20px; font-weight:600; }
+.admin-view .history-editor-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.admin-view .history-editor-round { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px; min-height:76px; box-sizing:border-box; background:#112e47; border:1px solid #345d7e; border-radius:18px; }
+.admin-view .history-editor-round span { color:white; font-size:clamp(14px,4vw,20px); font-weight:600; min-width:0; }
+.admin-view .history-editor-round input { box-sizing:border-box; width:42%; min-width:0; margin:0; padding:8px 2px; min-height:50px; border-radius:14px; text-align:center; font-size:22px; font-weight:600; }
+.admin-view .history-editor-round input::placeholder { color:#666; opacity:1; }
+.admin-view .history-editor-round input:disabled { opacity:1; }
+.admin-view .history-editor-note { color:#c0d0dd; font-size:12px; margin:0; }
