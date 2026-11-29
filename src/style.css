@@ -326,3 +326,31 @@ main { padding: 0 12px 12px; }
 /* Discourage accidental copying; preserve form editing. */
 body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 input, textarea, [contenteditable="true"] { user-select: text; -webkit-user-select: text; }
+.history-view {background:#eee;color:#ce1126;overflow:visible}
+.history-view > .header {display:none}
+.history-view main {padding:0 8px 12px}
+.history-bar {position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;background:#ce0028;color:white;padding:8px;margin:0 -8px 10px}
+.history-bar h2 {flex:1;font-size:18px;margin:0;text-align:center}
+.history-bar button {width:32px;margin:0;padding:4px;background:transparent;font-size:24px}
+.history-bar input {width:116px;min-width:0;color:#111;background:white;border:0;border-radius:5px;padding:5px;font-size:12px}
+.history-day {background:white;border-radius:12px;padding:10px;margin:10px 0;box-shadow:0 3px 8px #0001}
+.history-day h3 {margin:0 0 8px;font-size:17px;color:#ce0028}
+.history-day .time-card {background:white;border:1px solid #ce0028;color:#ce0028;min-height:76px}
+.history-day .time-card span,.history-day .time-card strong {color:#ce0028}
+.history-disclosure {font-size:11px;text-align:center;color:#555}
+.history-list > button {background:#ce0028}
+.app.admin-view,.app.admin-view:has(.admin-panel) {background:#071824;color:#fff}
+.app.admin-view .header {background:#071824;border-color:#17344a}
+.admin-view .admin-panel {background:#071824;border:0;box-shadow:none;color:white;padding:12px}
+.admin-view .admin-panel h2,.admin-view .admin-panel label,.admin-view .admin-panel > p {color:white}
+.admin-view .admin-panel input,.admin-view .admin-panel select {background:#f5f5f5;color:#111;border:1px solid #aebbc5}
+.admin-view .admin-panel form > button {grid-column:1/-1;background:#1769aa;color:white;border:0}
+.admin-view .admin-panel form > button[type=button] {background:#27864c;color:white;border:0}
+.admin-view .admin-panel form > button[type=button]:last-of-type {background:#d52329;color:white;border:0}
+.admin-view .admin-panel label:has(input[type=checkbox]) {background:transparent;border:0;padding:0}
+.admin-view .admin-panel .time-card {background:#112e47;border:1px solid #23465f;color:white;cursor:default}
+.admin-view .admin-panel .time-card span,.admin-view .admin-panel .time-card small {color:white}
+.admin-view .admin-panel .time-card strong {background:#f5f5f5;color:#111;border-radius:8px;padding:5px 12px;display:inline-block}
+.admin-view .admin-rounds input {width:100%;min-width:0;margin:4px 0;padding:6px;font-size:13px}
+.admin-view .admin-rounds button {padding:5px;min-height:28px;background:#1769aa}
+.admin-view .load-date {background:#112e47;color:#f5d45c}

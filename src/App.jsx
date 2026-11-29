@@ -96,10 +96,38 @@ export default function App() {
   const [marketValue, setMarketValue] = useState('');
   const [auto, setAuto] = useState(true);
   const [history, setHistory] = useState([]);
+  const [publicDays, setPublicDays] = useState([]);
+  const dayCount = 30;
+  const [historyDate, setHistoryDate] = useState(today);
+  const [drafts, setDrafts] = useState({});
+  useEffect(() => {
+    if (tab !== 'calendar' || isAdminPage) return;
+    let active = true;
+    const days = Array.from({length:dayCount}, (_,i) => new Date(Date.parse(date+'T00:00:00Z')-i*86400000).toISOString().slice(0,10));
+    setPublicDays([]);
+    (async () => {
+      for (let i = 0; i < days.length && active; i += 5) {
+        const rows = await Promise.all(days.slice(i, i + 5).map(async d => ({date:d, ...(await api('results?date='+d))})));
+        if (active) setPublicDays(previous => [...previous, ...rows]);
+      }
+    })().catch(e=>{if(active)setMessage(e.message)});
+    return ()=>{active=false};
+  }, [tab,date,dayCount,isAdminPage]);
+  async function saveRounds() {
+    setBusy(true); setMessage('');
+    try {
+      const entries=Object.entries(drafts).filter(([_,r])=>r.set_value || r.market_value);
+      if (!entries.length) throw Error('Enter SET and VALUE first');
+      if(entries.some(([_,r])=>!/^\d{1,15}\.\d{2}$/.test(r.set_value)||!/^\d{1,15}\.\d{2}$/.test(r.market_value))) throw Error('Enter both values with two decimals for every edited round');
+      for(const [n,r] of entries) await api('admin/result',{result_date:historyDate,round_number:Number(n),...r,auto,action:'schedule'});
+      await loadHistory(historyDate); setMessage('Rounds saved');
+    } catch(e){setMessage(e.message+' — reload date to check saved rounds');} finally{setBusy(false)}
+  }
   const computed = /^\d+\.\d{2}$/.test(setValue) && /^\d+\.\d{2}$/.test(marketValue) ? setValue.slice(-1)+marketValue.split('.')[0].slice(-1) : '--';
   async function loadHistory(d) {
     const data=await api('admin/schedules?date='+d);
     setHistory(data.results || []);
+    setDrafts({});
   }
   const [adminDate, setAdminDate] = useState(today);
   const [message, setMessage] = useState('');
@@ -177,8 +205,8 @@ export default function App() {
   useEffect(() => {
     if (!isAdminPage || !admin) return;
     setHistory([]);
-    loadHistory(adminDate).catch(e=>setMessage(e.message));
-  }, [admin, adminDate]);
+    loadHistory(historyDate).catch(e=>setMessage(e.message));
+  }, [admin, historyDate]);
 
   function navigate(next) {
     if (isAdminPage) return;
@@ -224,7 +252,7 @@ export default function App() {
 
       const text = action === 'undo' ? 'ထုတ်ပြန်ထားသော ရလဒ်ကို ပြန်လည်ရုပ်သိမ်းပြီးပါပြီ။' : action === 'publish' ? '2D ရလဒ် ထုတ်ပြန်ခြင်း အောင်မြင်ပါသည်။' : auto ? 'ကြိုတင်သတ်မှတ်ခြင်း အောင်မြင်ပါသည်။ သတ်မှတ်ချိန်ရောက်မှ အလိုအလျောက် ထုတ်ပြန်ပါမည်။' : 'ရလဒ် သိမ်းဆည်းခြင်း အောင်မြင်ပါသည်။';
       setNotice({ text, ok: true });
-      try { await loadHistory(adminDate); } catch { setNotice({text: text + ' History ပြန်ဖတ်၍ မရသေးပါ။ LOAD DATE ပြန်နှိပ်ပါ။', ok: false}); }
+      try { await loadHistory(historyDate); } catch { setNotice({text: text + ' History ပြန်ဖတ်၍ မရသေးပါ။ LOAD DATE ပြန်နှိပ်ပါ။', ok: false}); }
 
     } catch (error) {
       setNotice({text: 'လုပ်ဆောင်မှု မအောင်မြင်ပါ။ SET / VALUE နှင့် အင်တာနက်ကို စစ်ဆေးပြီး ပြန်စမ်းပါ။', ok: false});
@@ -259,7 +287,7 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className={`app ${isAdminPage ? "admin-view" : tab === "calendar" ? "history-view" : "home-view"}`}>
 
       <header className="header">
 
@@ -313,24 +341,17 @@ export default function App() {
         )}
 
         {!isAdminPage && tab === 'calendar' && (
-
-          <section className="panel">
-
-            <h2>2D HISTORY</h2>
-
-            <input
-              type="date"
-              value={date}
-              max={currentDate}
-              onChange={e => setDate(e.target.value)}
-            />
+          <section className="history-list">
+            <div className="history-bar"><button onClick={()=>navigate('home')}>‹</button><h2>2D History</h2><input aria-label="History date" type="date" value={date} max={currentDate} onChange={e=>setDate(e.target.value)} /></div>
+            <p className="history-disclosure">Simulated results · Not official SET</p>
+            {publicDays.map(day=><article className="history-day" key={day.date}><h3>{day.date.replaceAll('-','/')}</h3><section className="time-grid">{times.map((t,i)=><div className="time-card" key={t}><span>{t}</span><strong>{day.results.find(r=>Number(r.round_number)===i+1)?.result_number??'--'}</strong></div>)}</section></article>)}
+            {message && <p role="status">{message}</p>}
 
           </section>
-
         )}
 
         {!isAdminPage &&
-          (tab === 'home' || tab === 'calendar') && (
+          tab === 'home' && (
 
           <section className="time-grid">
 
@@ -455,11 +476,13 @@ export default function App() {
                   <button type="button" disabled={busy} onClick={e=>save(e,'undo')}>UNDO PUBLISH</button>
                   {notice && <div role="status" aria-live="polite" style={{padding: '12px', marginTop: '12px', borderRadius: '8px', background: notice.ok ? '#e8f5e9' : '#fdecec', color: notice.ok ? '#007a3d' : '#a51d2d', fontWeight: 600}}>{notice.text}</div>}
                 </form>
-                <h2>History / Load Date</h2>
-                <button disabled={busy} onClick={()=>loadHistory(adminDate).catch(e=>setMessage(e.message))}>LOAD DATE</button>
-                <section className="time-grid">
-                  {times.map((t,i)=>{const r=history.find(x=>x.round_number===i+1);return <div className="time-card" key={t} onClick={()=>{setRound(i+1);if(r){setSetValue(r.set_value);setMarketValue(r.market_value);}}}><span>{t}</span><strong>{r?.result_number??'--'}</strong><small>{r?.status??'Not set'}</small></div>})}
+                <h2>History / Date Results</h2>
+                <label>Result Date</label><input type="date" value={historyDate} onChange={e=>setHistoryDate(e.target.value)} />
+                <button className="load-date" disabled={busy} onClick={()=>loadHistory(historyDate).catch(e=>setMessage(e.message))}>LOAD DATE</button>
+                <section className="time-grid admin-rounds">
+                  {times.map((t,i)=>{const r=history.find(x=>Number(x.round_number)===i+1); const d=drafts[i+1];return <div className="time-card" key={t}><span>{t}</span><strong>{r?.result_number??'--'}</strong><small>{r?.status??'Not set'}</small><button type="button" onClick={()=>{setAdminDate(historyDate);setRound(i+1);setSetValue(r?.set_value??'');setMarketValue(r?.market_value??'');}}>EDIT</button><input aria-label={t+' SET'} placeholder="SET" inputMode="decimal" value={d?.set_value??''} onChange={e=>setDrafts(old=>({...old,[i+1]:{market_value:r?.market_value??'',...old[i+1],set_value:e.target.value}}))}/><input aria-label={t+' VALUE'} placeholder="VALUE" inputMode="decimal" value={d?.market_value??''} onChange={e=>setDrafts(old=>({...old,[i+1]:{set_value:r?.set_value??'',...old[i+1],market_value:e.target.value}}))}/></div>})}
                 </section>
+                <button className="load-date" disabled={busy} onClick={saveRounds}>SAVE 8 ROUNDS</button>
                 <p>Live crypto feed configured</p>
 
                 <button
