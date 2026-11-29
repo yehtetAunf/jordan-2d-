@@ -358,3 +358,10 @@ input, textarea, [contenteditable="true"] { user-select: text; -webkit-user-sele
 .admin-status { border:0; cursor:pointer; font-family:inherit; }
 .admin-status:disabled { cursor:wait; }
 .admin-return { display:block; width:100%; margin:12px 0; padding:10px; border:1px solid #007a3d; border-radius:8px; background:white; color:#007a3d; font:inherit; cursor:pointer; }
+
+/* Home screen: stronger contrast, unchanged layout and animation. */
+.app.home-view { --red: #b00020; --green: #006b32; --black: #111111; }
+.home-view .updated, .home-view .market span, .home-view .time-card span { font-weight: 800; }
+.home-view .market strong { color: #111111; }
+.home-view .time-card .pending { color: #858585; }
+.home-view .admin-return { color: var(--green); border-color: var(--green); }
