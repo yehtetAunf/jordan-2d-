@@ -50,6 +50,12 @@ export default function App() {
   const [currentDate, setCurrentDate] = useState(today);
   const [results, setResults] = useState([]);
   const [latest, setLatest] = useState(null);
+  const [mode,setMode]=useState('live');
+  const [autoOpen,setAutoOpen]=useState(true);
+  const [control,setControl]=useState(null);
+  const [controlError,setControlError]=useState('');
+  const closed=mode==='closed';
+  const paused=mode==='paused';
   const [clock, setClock] = useState(null);
   const [serverOffset, setServerOffset] = useState(null);
   useEffect(() => {
@@ -66,7 +72,7 @@ export default function App() {
   useEffect(() => {
     pendingCrypto.current = latest?.source === 'crypto' ? latest : null;
   }, [latest]);
-  const liveActive = latest?.source === 'crypto' && tab === 'home' && !isAdminPage;
+  const liveActive = mode==='live' && latest?.source === 'crypto' && tab === 'home' && !isAdminPage;
   useEffect(() => {
     if (!liveActive) {
       setBlinking(false);
@@ -86,8 +92,8 @@ export default function App() {
     cycle();
     return () => timers.forEach(clearTimeout);
   }, [liveActive]);
-  const visible = latest?.source === 'simulation' ? (held ? latest : null) : latest?.source === 'crypto' ? (shownCrypto || latest) : null;
-  const animateLive = blinking && latest?.source === 'crypto';
+  const visible = paused ? latest : closed ? null : latest?.source === 'simulation' ? (held ? latest : null) : latest?.source === 'crypto' ? (shownCrypto || latest) : null;
+  const animateLive = mode==='live' && blinking && latest?.source === 'crypto';
   const stampTime = visible?.source === 'simulation' ? Date.parse(visible.publish_at) : Date.parse(visible?.captured_at ?? '');
   const stamp = !Number.isFinite(stampTime) ? '' : new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Yangon',year:'numeric',month:'2-digit',day:'2-digit'}).format(stampTime).split('/').reverse().join('-') + ' | ' + new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Yangon',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).format(stampTime);
   const [admin, setAdmin] = useState(false);
@@ -172,6 +178,8 @@ export default function App() {
       if (daily.status === 'fulfilled') setResults(daily.value.results || []);
       if (last.status === 'fulfilled') {
         setLatest(last.value.result || null);
+        setMode(last.value.mode || "live");
+        setAutoOpen(last.value.auto_open !== false);
         setOnline(Boolean(last.value.result));
       } else { setOnline(false); setLatest(null); }
       const serverTime = time.status === 'fulfilled' ? time.value.server_time : last.status === 'fulfilled' ? last.value.server_time : null;
@@ -193,19 +201,19 @@ export default function App() {
 
   useEffect(() => {
 
-    if (!isAdminPage) return;
-
-    api('admin/session')
+    let active = true;
+    const check = () => api('admin/session')
       .then(data => {
-        setAdmin(data.authenticated);
-        setOnline(true);
+        if (active) setAdmin(data.authenticated);
       })
       .catch(() => {
-        setAdmin(false);
-        setOnline(false);
+        if (active) setAdmin(false);
       })
-      .finally(() => setChecking(false));
-
+      .finally(() => { if (active) setChecking(false); });
+    check();
+    const timer = setInterval(check, 15000);
+    window.addEventListener("focus", check);
+    return () => { active = false; clearInterval(timer); window.removeEventListener("focus", check); };
   }, [isAdminPage]);
 
   useEffect(() => {
@@ -214,6 +222,19 @@ export default function App() {
     loadHistory(historyDate).catch(e=>setMessage(e.message));
   }, [admin, historyDate]);
 
+  useEffect(()=>{
+    if(!admin) return;
+    let active=true;
+    const refresh=()=>api('admin/live-control').then(c=>{if(active)setControl(c)}).catch(e=>{if(active)setControlError(e.message)});
+    refresh(); const timer=setInterval(refresh,5000);
+    return ()=>{active=false;clearInterval(timer)};
+  },[isAdminPage,admin]);
+  async function changeControl(body){
+    setBusy(true);setControlError('');
+    try{const next=await api('admin/live-control',body);setControl(next);if(!isAdminPage){const last=await api('latest');setLatest(last.result||null);setMode(last.mode||'live');setAutoOpen(last.auto_open!==false);setOnline(Boolean(last.result));}}
+    catch(e){setControlError('သိမ်းဆည်း၍ မရပါ။ '+e.message);try{setAdmin((await api('admin/session')).authenticated);}catch{setAdmin(false);}}
+    finally{setBusy(false);}
+  }
   function navigate(next) {
     if (isAdminPage) return;
     setMessage('');
@@ -301,15 +322,23 @@ export default function App() {
           🇯🇴 JORDAN 2D
         </h1>
 
-        <span className="status">
-          {isAdminPage
-            ? 'ADMIN'
-            : online ? 'ONLINE ●' : 'OFFLINE ●'}
-        </span>
+        {!isAdminPage && admin ? (
+          <button type="button" className="status admin-status" disabled={busy || !control}
+            aria-label="Live ဒေတာ ဖွင့်/ပိတ်ရန်" aria-pressed={mode==='live'}
+            style={paused||closed?{background:'#ce1126',color:'white'}:undefined}
+            onClick={()=>changeControl({enabled:!control.enabled})}>
+            {closed?'OFFLINE ●':paused?'PAUSED ●':online?'ONLINE ●':'OFFLINE ●'}
+          </button>
+        ) : (
+          <span className="status" style={!isAdminPage && (paused||closed)?{background:'#ce1126',color:'white'}:undefined}>
+            {isAdminPage?'ADMIN':closed?'OFFLINE ●':paused?'PAUSED ●':online?'ONLINE ●':'OFFLINE ●'}
+          </span>
+        )}
 
       </header>
 
       <main>
+        {!isAdminPage && admin && controlError && <p role="alert">{controlError}</p>}
 
         {!isAdminPage && tab === 'home' && (
           <>
@@ -318,11 +347,11 @@ export default function App() {
 
 
               <div className={`big-number${animateLive ? ' live-blink' : ''}`}>
-                {visible?.result_number ?? '--'}
+                {closed?'OFF':visible?.result_number ?? '--'}
               </div>
 
               <p className="updated">
-                {stamp ? `${held ? '✓ ' : ''}Updatet ${stamp}` : 'Waiting for server time'}
+                {closed ? (autoOpen?'Jordan 2D will open at 8 AM.':'Jordan 2D is closed.') : stamp ? `${held ? '✓ ' : ''}Updatet ${stamp}` : 'Waiting for server time'}
               </p>
 
             </section>
@@ -331,12 +360,12 @@ export default function App() {
 
               <div>
                 <span>SET</span>
-                <strong>{visible?.set_value ?? "--"}</strong>
+                <strong>{closed?"OFF":visible?.set_value ?? "--"}</strong>
               </div>
 
               <div>
                 <span>VALUE</span>
-                <strong>{visible?.market_value ?? "--"}</strong>
+                <strong>{closed?"OFF":visible?.market_value ?? "--"}</strong>
               </div>
 
             </section>
@@ -376,7 +405,7 @@ export default function App() {
                   <strong className={
                     result ? '' : 'pending'
                   }>
-                    {result?.result_number ?? '--'}
+                    {closed?'OFF':result?.result_number ?? '--'}
                   </strong>
 
 
@@ -428,6 +457,11 @@ export default function App() {
 
               <>
 
+                <section style={{padding:12,border:'1px solid #007a3d',borderRadius:8,marginBottom:12}}>
+                  <p>မနက် ၈ နာရီ အလိုအလျောက်ဖွင့်ရန်</p>
+                  <button type="button" disabled={busy||!control} onClick={()=>changeControl({auto_open:!control.auto_open})} style={{background:control?.auto_open?'#007a3d':'#ce1126'}}>{control?control.auto_open?'ON — အလိုအလျောက်ဖွင့်မည်':'OFF — ကိုယ်တိုင်ဖွင့်ရမည်':'Loading...'}</button>
+                  {controlError&&<p role="alert">{controlError}</p>}
+                </section>
                 <form onSubmit={e=>save(e, "schedule")}>
 
                   <label>Result Date</label>
@@ -490,13 +524,14 @@ export default function App() {
                 </section>
                 <button className="load-date" disabled={busy || historyDate>=today()} onClick={saveRounds}>SAVE 8 ROUNDS</button>
                 <p>Live crypto feed configured</p>
+                <button type="button" onClick={()=>window.location.assign("/")}>User App သို့ သွားရန်</button>
 
                 <button
                   disabled={busy}
                   onClick={logout}
                   style={{ background: '#ce1126' }}
                 >
-                  LOGOUT
+                  အကောင့်မှ ထွက်ရန်
                 </button>
 
               </>
@@ -525,6 +560,7 @@ export default function App() {
 
         )}
 
+        {!isAdminPage && admin && <button type="button" className="admin-return" onClick={()=>window.location.assign("/admin")}>Admin Panel သို့ ပြန်သွားရန်</button>}
       </main>
 
       <footer>

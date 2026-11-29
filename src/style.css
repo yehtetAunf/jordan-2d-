@@ -354,3 +354,7 @@ input, textarea, [contenteditable="true"] { user-select: text; -webkit-user-sele
 .admin-view .admin-rounds input {width:100%;min-width:0;margin:4px 0;padding:6px;font-size:13px}
 .admin-view .admin-rounds button {padding:5px;min-height:28px;background:#1769aa}
 .admin-view .load-date {background:#112e47;color:#f5d45c}
+
+.admin-status { border:0; cursor:pointer; font-family:inherit; }
+.admin-status:disabled { cursor:wait; }
+.admin-return { display:block; width:100%; margin:12px 0; padding:10px; border:1px solid #007a3d; border-radius:8px; background:white; color:#007a3d; font:inherit; cursor:pointer; }
