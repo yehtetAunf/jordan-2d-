@@ -378,7 +378,6 @@ export default function App() {
         {!isAdminPage && tab === 'calendar' && (
           <section className="history-list">
             <div className="history-bar"><button onClick={()=>navigate('home')}>‹</button><h2>2D History</h2><input aria-label="History date" type="date" value={date} max={currentDate} onChange={e=>setDate(e.target.value)} /></div>
-            <p className="history-disclosure">Simulated results · Not official SET</p>
             {publicDays.map(day=><article className="history-day" key={day.date}><h3>{day.date.replaceAll('-','/')}</h3><section className="time-grid">{times.map((t,i)=><div className="time-card" key={t}><span>{t}</span><strong>{day.results.find(r=>Number(r.round_number)===i+1)?.result_number??'--'}</strong></div>)}</section></article>)}
             {message && <p role="status">{message}</p>}
 
@@ -418,7 +417,6 @@ export default function App() {
 
         )}
 
-        {!isAdminPage && <p className="simulation-notice">Simulated results · Not official SET</p>}
 
         {isAdminPage && (
 
@@ -516,7 +514,7 @@ export default function App() {
                   <button type="button" disabled={busy} onClick={e=>save(e,'undo')}>UNDO PUBLISH</button>
                   {notice && <div role="status" aria-live="polite" style={{padding: '12px', marginTop: '12px', borderRadius: '8px', background: notice.ok ? '#e8f5e9' : '#fdecec', color: notice.ok ? '#007a3d' : '#a51d2d', fontWeight: 600}}>{notice.text}</div>}
                 </form>
-                <h2>History / Date Results</h2><p>Past dates only · Simulated results</p>
+                <h2>History / Date Results</h2><p>Past dates only</p>
                 <label>Result Date</label><input type="date" value={historyDate} onChange={e=>setHistoryDate(e.target.value)} />
                 <button className="load-date" disabled={busy} onClick={()=>loadHistory(historyDate).catch(e=>setMessage(e.message))}>LOAD DATE</button>
                 <section className="time-grid admin-rounds">
