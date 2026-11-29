@@ -116,10 +116,11 @@ export default function App() {
   async function saveRounds() {
     setBusy(true); setMessage('');
     try {
-      const entries=Object.entries(drafts).filter(([_,r])=>r.set_value || r.market_value);
-      if (!entries.length) throw Error('Enter SET and VALUE first');
-      if(entries.some(([_,r])=>!/^\d{1,15}\.\d{2}$/.test(r.set_value)||!/^\d{1,15}\.\d{2}$/.test(r.market_value))) throw Error('Enter both values with two decimals for every edited round');
-      for(const [n,r] of entries) await api('admin/result',{result_date:historyDate,round_number:Number(n),...r,auto,action:'schedule'});
+      if (historyDate >= today()) throw Error('Choose a past date for history editing');
+      const entries=Object.entries(drafts).filter(([_,r])=>r !== '');
+      if (!entries.length) throw Error('Enter a 2D result first');
+      if(entries.some(([_,r])=>!/^\d{2}$/.test(r))) throw Error('Enter two digits (00–99)');
+      for(const [n,r] of entries) await api('admin/result',{result_date:historyDate,round_number:Number(n),result_number:r,action:'history'});
       await loadHistory(historyDate); setMessage('Rounds saved');
     } catch(e){setMessage(e.message+' — reload date to check saved rounds');} finally{setBusy(false)}
   }
@@ -476,13 +477,13 @@ export default function App() {
                   <button type="button" disabled={busy} onClick={e=>save(e,'undo')}>UNDO PUBLISH</button>
                   {notice && <div role="status" aria-live="polite" style={{padding: '12px', marginTop: '12px', borderRadius: '8px', background: notice.ok ? '#e8f5e9' : '#fdecec', color: notice.ok ? '#007a3d' : '#a51d2d', fontWeight: 600}}>{notice.text}</div>}
                 </form>
-                <h2>History / Date Results</h2>
+                <h2>History / Date Results</h2><p>Past dates only · Simulated results</p>
                 <label>Result Date</label><input type="date" value={historyDate} onChange={e=>setHistoryDate(e.target.value)} />
                 <button className="load-date" disabled={busy} onClick={()=>loadHistory(historyDate).catch(e=>setMessage(e.message))}>LOAD DATE</button>
                 <section className="time-grid admin-rounds">
-                  {times.map((t,i)=>{const r=history.find(x=>Number(x.round_number)===i+1); const d=drafts[i+1];return <div className="time-card" key={t}><span>{t}</span><strong>{r?.result_number??'--'}</strong><small>{r?.status??'Not set'}</small><button type="button" onClick={()=>{setAdminDate(historyDate);setRound(i+1);setSetValue(r?.set_value??'');setMarketValue(r?.market_value??'');}}>EDIT</button><input aria-label={t+' SET'} placeholder="SET" inputMode="decimal" value={d?.set_value??''} onChange={e=>setDrafts(old=>({...old,[i+1]:{market_value:r?.market_value??'',...old[i+1],set_value:e.target.value}}))}/><input aria-label={t+' VALUE'} placeholder="VALUE" inputMode="decimal" value={d?.market_value??''} onChange={e=>setDrafts(old=>({...old,[i+1]:{set_value:r?.set_value??'',...old[i+1],market_value:e.target.value}}))}/></div>})}
+                  {times.map((t,i)=>{const r=history.find(x=>Number(x.round_number)===i+1); return <div className="time-card" key={t}><span>{t}</span><strong>{r?.result_number??'--'}</strong><small>{r?.status??'Not set'}</small><button type="button" disabled={busy || historyDate>=today()} onClick={()=>setDrafts(old=>({...old,[i+1]:r?.result_number??''}))}>EDIT</button><input aria-label={t+' 2D result'} placeholder="00–99" inputMode="numeric" maxLength={2} disabled={busy || historyDate>=today()} value={drafts[i+1]??''} onChange={e=>setDrafts(old=>({...old,[i+1]:e.target.value.replace(/[^0-9]/g,'').slice(0,2)}))}/></div>})}
                 </section>
-                <button className="load-date" disabled={busy} onClick={saveRounds}>SAVE 8 ROUNDS</button>
+                <button className="load-date" disabled={busy || historyDate>=today()} onClick={saveRounds}>SAVE 8 ROUNDS</button>
                 <p>Live crypto feed configured</p>
 
                 <button
