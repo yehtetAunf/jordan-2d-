@@ -213,7 +213,7 @@ export default {
       if (path === "/api/results" && method === "GET") {
         const date=url.searchParams.get("date")||today();
         if (!validDate(date)) return json({error:"Invalid date"},400);
-        const data=await env.DB.prepare("SELECT * FROM simulation_results WHERE result_date=? AND status='published' ORDER BY round_number").bind(date).all();
+        const data=await env.DB.prepare("SELECT * FROM simulation_results WHERE result_date=? AND (status='published' OR (status='scheduled' AND publish_at<=?)) ORDER BY round_number").bind(date,new Date().toISOString()).all();
         return json({date,results:data.results,source:"simulation"});
       }
       if (path === "/api/time" && method === "GET") return json({server_time:Date.now()});
