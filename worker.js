@@ -233,7 +233,7 @@ export default {
           return json({error:'Market connection failed',upstream_error:e.name,server_time:Date.now(),result:null},503);
         }
         if (data.symbol !== 'BTC-USD' || !Number.isFinite(Number(data.closeTime)) || Math.abs(Date.now()-Number(data.closeTime))>60000 || !/^\d+(\.\d+)?$/.test(String(data.lastPrice)) || !/^\d+(\.\d+)?$/.test(String(data.volume))) return json({error:'Invalid or stale market data',server_time:Date.now(),result:null},503);
-        const s=Number(data.lastPrice).toFixed(2), v=Number(data.volume).toFixed(2);
+        const s=Number(data.volume).toFixed(2), v=Number(data.lastPrice).toFixed(2);
         if (!/^\d+\.\d{2}$/.test(s)||!/^\d+\.\d{2}$/.test(v)) return json({error:'Invalid market data',server_time:Date.now(),result:null},503);
         return json({result:{result_number:s.slice(-1)+v.split('.')[0].slice(-1),set_value:s,market_value:v,source:'crypto',captured_at:new Date(Number(data.closeTime)).toISOString()},source:'crypto',server_time:Date.now()});
       }
