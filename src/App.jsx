@@ -88,7 +88,8 @@ export default function App() {
   }, [liveActive]);
   const visible = latest?.source === 'simulation' ? (held ? latest : null) : latest?.source === 'crypto' ? (shownCrypto || latest) : null;
   const animateLive = blinking && latest?.source === 'crypto';
-  const stamp = clock === null ? '' : new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Yangon',year:'numeric',month:'2-digit',day:'2-digit'}).format(clock).split('/').reverse().join('-') + ' | ' + new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Yangon',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).format(clock);
+  const stampTime = visible?.source === 'simulation' ? Date.parse(visible.publish_at) : Date.parse(visible?.captured_at ?? '');
+  const stamp = !Number.isFinite(stampTime) ? '' : new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Yangon',year:'numeric',month:'2-digit',day:'2-digit'}).format(stampTime).split('/').reverse().join('-') + ' | ' + new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Yangon',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).format(stampTime);
   const [admin, setAdmin] = useState(false);
   const [password, setPassword] = useState('');
   const [round, setRound] = useState(1);
@@ -158,11 +159,15 @@ export default function App() {
     if (isAdminPage) return;
 
     let active = true;
+    let loading = false;
 
     async function load() {
+      if (loading) return;
+      loading = true;
       const [daily, last, time] = await Promise.allSettled([
         api('results?date=' + selectedDate), api('latest'), api('time')
       ]);
+      loading = false;
       if (!active) return;
       if (daily.status === 'fulfilled') setResults(daily.value.results || []);
       if (last.status === 'fulfilled') {
@@ -358,9 +363,9 @@ export default function App() {
 
             {times.map((time, i) => {
 
-              const result = results.find(
-                r => Number(r.round_number) === i + 1
-              );
+              const result = held && visible?.result_date === currentDate && Number(visible.round_number) === i + 1
+                ? visible
+                : results.find(r => Number(r.round_number) === i + 1);
 
               return (
 
