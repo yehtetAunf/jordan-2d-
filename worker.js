@@ -194,6 +194,12 @@ export default {
           await env.DB.prepare("UPDATE simulation_results SET status='draft' WHERE result_date=? AND round_number=?").bind(date,round).run();
           return json({success:true});
         }
+        if (b.action === 'history') {
+          if (date >= today() || typeof b.result_number !== 'string' || !/^\d{2}$/.test(b.result_number)) return json({error:'Choose a past date and two digits'},400);
+          const at=new Date(Date.parse(date+'T'+String(9+(round-1)*2).padStart(2,'0')+':00:00+06:30')).toISOString();
+          await env.DB.prepare(`INSERT INTO simulation_results VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(result_date,round_number) DO UPDATE SET result_number=excluded.result_number,set_value=excluded.set_value,market_value=excluded.market_value,status=excluded.status,publish_at=excluded.publish_at`).bind(date,round,TIMES[round-1],b.result_number,'','','published',at).run();
+          return json({success:true});
+        }
         const s=String(b.set_value??'').trim(), v=String(b.market_value??'').trim();
         if (!/^\d{1,15}\.\d{2}$/.test(s)||!/^\d{1,15}\.\d{2}$/.test(v)) return json({error:"Enter SET and VALUE with two decimals"},400);
         const number=s.slice(-1)+v.split('.')[0].slice(-1);
