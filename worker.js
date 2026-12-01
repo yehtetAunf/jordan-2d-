@@ -80,6 +80,11 @@ export default {
     const path = url.pathname;
     const method = request.method;
 
+    if (path === "/download" || path === "/download/") {
+      if (method !== "GET" && method !== "HEAD") return new Response("Method not allowed", {status: 405});
+      return new Response(null, {status: 302, headers: {Location: "https://github.com/yehtetAunf/JORDAN-2D-APK/releases/latest/download/Jordan2D.apk", "Cache-Control": "no-store"}});
+    }
+
     try {
       if (path === "/api/health") {
         await env.DB.prepare("SELECT 1").first();
