@@ -24,3 +24,6 @@ CREATE TABLE IF NOT EXISTS admin_sessions (
 );
 CREATE TABLE IF NOT EXISTS live_control (id INTEGER PRIMARY KEY CHECK(id=1), enabled INTEGER NOT NULL DEFAULT 1, auto_open INTEGER NOT NULL DEFAULT 1, off_date TEXT NOT NULL DEFAULT '', snapshot TEXT);
 INSERT OR IGNORE INTO live_control(id) VALUES(1);
+
+CREATE TABLE IF NOT EXISTS viewer_sessions (id TEXT PRIMARY KEY, last_seen INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS viewer_sessions_last_seen ON viewer_sessions(last_seen);

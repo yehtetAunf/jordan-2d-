@@ -74,6 +74,7 @@ async function control(env) {
 
 export default {
   async scheduled(event, env) {
+    await env.DB.prepare("DELETE FROM viewer_sessions WHERE last_seen <= ?").bind(Date.now()-60000).run().catch(e=>console.error("Viewer cleanup",e));
     await env.DB.prepare("UPDATE simulation_results SET status='published' WHERE status='scheduled' AND publish_at<=?").bind(new Date(event.scheduledTime).toISOString()).run();
   },
 
@@ -114,6 +115,18 @@ export default {
           method === "POST" &&
           request.headers.get("Origin") !== url.origin) {
         return json({ error: "Forbidden" }, 403);
+      }
+
+      // Anonymous active browser sessions (not unique people).
+      if (path === "/api/viewers" && (method === "GET" || method === "POST")) {
+        const now = Date.now();
+        if (method === "POST" && !await isAdmin(request, env)) {
+          const { id } = await request.json();
+          if (typeof id !== "string" || !/^[a-f0-9-]{36}$/.test(id)) return json({error:"Invalid session"},400);
+          await env.DB.prepare("INSERT INTO viewer_sessions (id,last_seen) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET last_seen=excluded.last_seen").bind(id,now).run();
+        }
+        const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM viewer_sessions WHERE last_seen > ?").bind(now-30000).first();
+        return json({count:Number(row.count)});
       }
 
       // ADMIN LOGIN
