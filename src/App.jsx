@@ -97,6 +97,31 @@ export default function App() {
   const stampTime = visible?.source === 'simulation' ? Date.parse(visible.publish_at) : Date.parse(visible?.captured_at ?? '');
   const stamp = !Number.isFinite(stampTime) ? '' : new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Yangon',year:'numeric',month:'2-digit',day:'2-digit'}).format(stampTime).split('/').reverse().join('-') + ' | ' + new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Yangon',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).format(stampTime);
   const [admin, setAdmin] = useState(false);
+  const [viewers, setViewers] = useState(null);
+  useEffect(() => {
+    if (isAdminPage && !admin) return;
+    let active = true, pending = false;
+    let id;
+    if (!isAdminPage) {
+      try {
+        id = localStorage.getItem('jordan-viewer-id');
+        if (!id) { id = crypto.randomUUID(); localStorage.setItem('jordan-viewer-id', id); }
+      } catch { id = crypto.randomUUID(); }
+    }
+    const refresh = async () => {
+      if (pending || document.visibilityState !== 'visible') return;
+      pending = true;
+      try {
+        const data = await api('viewers', isAdminPage || admin ? undefined : {id});
+        if (active) setViewers(data.count);
+      } catch { if (active) setViewers(null); }
+      finally { pending = false; }
+    };
+    refresh();
+    const timer = setInterval(refresh, 10000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { active = false; clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
+  }, [isAdminPage, admin]);
   const [password, setPassword] = useState('');
   const [round, setRound] = useState(1);
   const [setValue, setSetValue] = useState('');
@@ -322,6 +347,8 @@ export default function App() {
           🇯🇴 JORDAN 2D
         </h1>
 
+        <div className="header-status-group">
+        {!isAdminPage && <span className="viewer-count" title="Active sessions" aria-label={`Active sessions: ${viewers ?? 'unavailable'}`}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>{viewers === null ? '—' : viewers.toLocaleString('en-US')}</span>}
         {!isAdminPage && admin ? (
           <button type="button" className="status admin-status" disabled={busy || !control}
             aria-label="Live ဒေတာ ဖွင့်/ပိတ်ရန်" aria-pressed={mode==='live'}
@@ -335,6 +362,7 @@ export default function App() {
           </span>
         )}
 
+        </div>
       </header>
 
       <main>
@@ -455,6 +483,7 @@ export default function App() {
 
               <>
 
+                <section className="admin-viewers"><span>LIVE VIEWERS</span><strong>{viewers === null ? '—' : viewers.toLocaleString('en-US')}</strong><small>Active sessions · last 30 seconds</small></section>
                 <section style={{padding:12,border:'1px solid #007a3d',borderRadius:8,marginBottom:12}}>
                   <p>မနက် ၈ နာရီ အလိုအလျောက်ဖွင့်ရန်</p>
                   <button type="button" disabled={busy||!control} onClick={()=>changeControl({auto_open:!control.auto_open})} style={{background:control?.auto_open?'#007a3d':'#ce1126'}}>{control?control.auto_open?'ON — အလိုအလျောက်ဖွင့်မည်':'OFF — ကိုယ်တိုင်ဖွင့်ရမည်':'Loading...'}</button>

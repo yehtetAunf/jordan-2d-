@@ -408,3 +408,10 @@ input, textarea, [contenteditable="true"] { user-select: text; -webkit-user-sele
 .admin-view .history-editor-round span {color:#ce1126;font-weight:700}
 .admin-view .history-editor-round input {background:#fff;color:#000;border-color:#007a3d}
 .admin-view .history-editor-note {color:#333}
+
+.header-status-group {display:flex;align-items:center;gap:7px;flex-shrink:0;white-space:nowrap}
+.viewer-count {display:inline-flex;align-items:center;gap:4px;color:#007a3d;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.admin-viewers {display:flex;flex-direction:column;align-items:center;gap:5px;border:1px solid #007a3d;border-radius:8px;padding:12px;margin-bottom:12px;color:#007a3d}
+.admin-viewers strong {font-size:30px;font-variant-numeric:tabular-nums}
+.admin-viewers small {color:#333}
+@media(max-width:360px){.header-status-group{gap:4px}.viewer-count{font-size:11px}.header h1{font-size:18px}}
