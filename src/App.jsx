@@ -591,7 +591,6 @@ export default function App() {
 
         )}
 
-        {!isAdminPage && admin && <button type="button" className="admin-return" onClick={()=>window.location.assign("/admin")}>Admin Panel သို့ ပြန်သွားရန်</button>}
       </main>
 
       <footer>
